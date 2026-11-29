@@ -3,11 +3,16 @@ import type { TicketForm } from '@/types/ticket'
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const orderRelatedIssues = new Set(['quality', 'shipping-damage', 'wrong-item', 'logistics', 'payment', 'modify'])
 
+// Normalize a copy for validation/API transport; never rewrite the display draft.
+export function normalizePhoneNumber(phone: string): string {
+  return phone.replace(/[\s-]/g, '')
+}
+
 export function validateTicket(form: TicketForm, availableProductIds?: string[]): Record<string, string> {
   const errors: Record<string, string> = {}
 
   if (!form.name.trim()) errors.name = '請填寫姓名。'
-  if (form.phone.trim() && !/^09[0-9]{8}$/.test(form.phone.trim())) {
+  if (form.phone.trim() && !/^09[0-9]{8}$/.test(normalizePhoneNumber(form.phone))) {
     errors.phone = '請輸入有效的台灣手機號碼（09 開頭，共 10 碼數字）。'
   }
   if (!form.email.trim()) errors.email = '請填寫 Email。'

@@ -22,6 +22,18 @@ FreshCare 是以生鮮電商為情境開發的 AI 客服工單管理 Demo，模�
 
 **展示模式說明：** GitHub Pages 為靜態網站，使用 Mock 模式展示，不直接連線本機 n8n 或 Session API。完整 API、自動化及管理員操作需在本機整合環境執行。
 
+
+### 專案作品集與技術文件
+
+- **Notion 作品集：** [FreshCare 專案介紹](請替換成 FreshCare 的 Notion 子頁面網址)
+- **線上 Demo：** https://daisy116.github.io/freshcare-web/
+- **n8n Workflow JSON：** `n8n/workflows/`（13 支）
+- **系統架構與截圖：** `docs/`
+
+Notion 主要介紹專案背景、系統設計、AI Workflow、Human-in-the-Loop、測試成果與開發反思；GitHub 則提供程式碼及可供查閱的 Workflow 設定。
+
+公開 Demo 使用 Mock 模式，完整 n8n 與 OpenAI API 整合於本機環境執行。
+
 ## 專案目標
 
 傳統客服工單需要人工閱讀顧客描述、判斷問題類別、決定負責部門並追蹤處理狀態。當案件數量增加，容易出現分類不一致、資訊分散及人工處理負擔等問題。
@@ -63,7 +75,7 @@ FreshCare 以以下目標進行設計：
 - 工單總數、待處理件數與處置完成率 KPI。
 - 依工單編號、狀態、問題類型、優先級及日期篩選。
 - 檢視顧客描述、購買資訊及後台事件歷程。
-- 手動開始審核及選擇是否執行 AI 分析。
+- 手動開始分析及選擇是否執行 AI 分析。
 - 檢視 AI 建議並由管理人員決定最終處置。
 - 匯出符合篩選條件的客服工單 CSV。
 - 提供工單流程說明與營運統計報表。

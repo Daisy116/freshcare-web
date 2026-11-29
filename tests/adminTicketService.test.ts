@@ -219,7 +219,7 @@ describe('admin mock ticket data', () => {
       expect(new Headers(options.headers).get('X-CSRF-Token')).toBe('session-token')
 
       const errors = new Map([
-        [400, '工單資料不完整或目前無法開始審核'],
+        [400, '工單資料不完整或目前無法開始分析，請確認工單狀態後重試。'],
         [404, '找不到此工單'],
         [409, '此工單狀態已變更'],
         [500, '工單審核服務發生錯誤'],

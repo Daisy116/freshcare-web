@@ -524,10 +524,10 @@ async function exportTicketsCsv() {
         </RouterLink>
         <nav class="admin-breadcrumb" aria-label="頁面位置"><RouterLink to="/admin/dashboard">後台中心</RouterLink><span>›</span><strong>作業儀表板</strong></nav>
         <label class="admin-global-search"><span aria-hidden="true">⌕</span><input v-model="search" type="search" placeholder="搜尋工單編號 / 顧客 / 訂單..." aria-label="搜尋工單" /></label>
-        <div class="admin-topbar-actions">
+        <!-- <div class="admin-topbar-actions">
           <button type="button" aria-label="通知" disabled>♧<i></i></button>
           <button type="button" aria-label="說明" disabled>?</button>
-        </div>
+        </div> -->
         <div class="admin-user"><span><strong>內部管理員</strong><small>客服營運部</small></span><img class="admin-avatar" src="/images/admin/admin-avatar.png" alt="管理員頭像" width="42" height="42" /></div>
         <button class="admin-topbar-logout" type="button" @click="logout">
            <svg

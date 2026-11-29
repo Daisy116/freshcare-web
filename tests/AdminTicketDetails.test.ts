@@ -47,7 +47,7 @@ describe('admin ticket details', () => {
     expect(received.findAll('.admin-detail-card')).toHaveLength(3)
     expect(received.get('.admin-detail-card-title h3').text()).toBe('顧客工單資訊')
     expect(received.get('.admin-detail-heading h2').text()).toContain(receivedTicket.id)
-    expect(received.get('.admin-approve-button').text()).toContain('開始審核')
+    expect(received.get('.admin-approve-button').text()).toContain('開始分析')
     await received.get('.admin-approve-button').trigger('click')
     expect(received.emitted('startReview')).toHaveLength(1)
     received.unmount()

@@ -1,3 +1,4 @@
+import { normalizePhoneNumber } from '@/utils/ticketValidation'
 import { customerTicketTimeline } from '@/utils/customerTicketTimeline'
 import type { SubmittedTicket, TicketForm, TicketLookupApiEvent, TicketLookupApiTicket, TicketLookupResult, TicketStatus, TicketSubmissionResponse } from '@/types/ticket'
 import {
@@ -51,7 +52,9 @@ function isTicketLookupApiTicket(value: unknown): value is TicketLookupApiTicket
   if (value.product_id !== undefined && typeof value.product_id !== 'string') return false
   if (value.product_name !== undefined && typeof value.product_name !== 'string') return false
   if (value.issue_type !== undefined && typeof value.issue_type !== 'string') return false
-  if (value.order_number !== undefined && typeof value.order_number !== 'string') return false
+  for (const field of ['order_id', 'order_number', 'received_date']) {
+    if (value[field] !== undefined && value[field] !== null && typeof value[field] !== 'string') return false
+  }
   if (value.review_status !== undefined && typeof value.review_status !== 'string') return false
   if (value.closed_at !== undefined && value.closed_at !== null && typeof value.closed_at !== 'string') return false
   return (value.events === undefined || (Array.isArray(value.events) && value.events.every(isTicketLookupApiEvent)))
@@ -91,6 +94,8 @@ function parseTicketStatus(value: unknown): TicketStatus {
     throw new Error('案件查詢 API 回傳格式不正確，請稍後重試。')
   }
 
+  // Data Tables use order_id; keep order_number as a legacy response alias.
+  const orderNumber = ticket.order_id?.trim() || ticket.order_number?.trim()
   const rawEvents = ticket.events ?? ticket.timeline
   const timeline = customerTicketTimeline(rawEvents ?? [])
 
@@ -117,7 +122,7 @@ function parseTicketStatus(value: unknown): TicketStatus {
     ...(typeof ticket.product_name === 'string' ? { productName: ticket.product_name } : {}),
     ...(typeof ticket.product_id === 'string' ? { productId: ticket.product_id } : {}),
     ...(typeof ticket.issue_type === 'string' ? { issueType: ticket.issue_type } : {}),
-    ...(typeof ticket.order_number === 'string' ? { orderNumber: ticket.order_number } : {}),
+    ...(orderNumber ? { orderNumber } : {}),
     ...(typeof ticket.review_status === 'string' ? { reviewStatus: getReviewStatusLabel(ticket.review_status) } : {}),
     ...(typeof ticket.review_status === 'string' && !isKnownReviewStatus(ticket.review_status)
       ? { reviewStatusWarning: true }
@@ -136,6 +141,7 @@ async function submitTicketToApi(form: TicketForm, requestId: string): Promise<S
   const payload = {
     request_id: requestId,
     ...fields,
+    phone: normalizePhoneNumber(form.phone),
     product_id: productId,
   }
   let response: Response
@@ -182,6 +188,8 @@ export async function submitTicket(form: TicketForm, requestId = createTicketReq
       ticketNumber,
       status: ticketStatus,
       submittedAt,
+      ...(!form.orderNumberUnavailable && form.orderNumber.trim() ? { orderNumber: form.orderNumber.trim() } : {}),
+      ...(form.deliveryDate ? { receivedDate: form.deliveryDate } : {}),
       timeline: [
         { title: '已受理', description: '我們已收到您的問題反映，客服團隊將儘速為您處理。', timestamp: submittedAt, complete: true },
         { title: '品管審核中', description: '專員將確認商品狀況與相關資料。', timestamp: '', complete: false },

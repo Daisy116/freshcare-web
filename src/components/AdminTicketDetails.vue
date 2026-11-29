@@ -251,12 +251,6 @@ function formatDate(value: string): string {
           <p>{{ ticket.description ? `「${ticket.description}」` : '未提供描述' }}</p>
         </section>
       </div>
-
-      <section class="admin-attachments">
-        <header><h4><span aria-hidden="true">⌁</span>附件檔案</h4><span>{{ ticket.attachments.length ? `${ticket.attachments.length} 個附件` : '未上傳附件' }}</span></header>
-        <ul v-if="ticket.attachments.length"><li v-for="attachment in ticket.attachments" :key="attachment">▧　{{ attachment }}</li></ul>
-        <p v-else class="admin-no-attachments"><span aria-hidden="true">▧</span><span>無附加佐證照片<small>顧客透過線上表單進件時未上傳影像檔案</small></span></p>
-      </section>
     </section>
 
     <section class="admin-detail-card admin-review-card">
@@ -284,7 +278,7 @@ function formatDate(value: string): string {
             class="loading-spinner"
             aria-hidden="true"
           ></span>
-          {{ reviewLoading ? 'AI 分析中…' : '▶　開始審核' }}
+          {{ reviewLoading ? 'AI 分析中…' : '▶　開始分析' }}
         </button>
 
         <p
@@ -347,7 +341,7 @@ function formatDate(value: string): string {
           <textarea
             v-model="reviewNote"
             aria-label="審核意見與處置說明"
-            placeholder="記錄案件判斷、處置方式或聯繫情形（選填）"
+            placeholder="記錄案件判斷、處置方式"
           ></textarea>
         </label>
         <label class="admin-review-field">
@@ -355,7 +349,7 @@ function formatDate(value: string): string {
           <textarea
             v-model="supplementContent"
             aria-label="要求顧客補件內容"
-            placeholder="說明需要顧客補充的資料或照片"
+            placeholder="說明需要顧客補充的資料"
           ></textarea>
         </label>
         <p v-if="reviewError" class="admin-review-error" role="alert">{{ reviewError }}</p>

@@ -1,0 +1,330 @@
+{
+  "name": "FreshCare - API - Track Ticket",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "freshcare/track",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "9b001fa4-ac99-4819-ba85-99682436366b",
+      "name": "Webhook"
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $input.first().json.body ?? {};\n\nconst ticket_id = String(body.ticket_id ?? \"\").trim();\nconst email = String(body.email ?? \"\").trim().toLowerCase();\n\nconst valid = /^CS-\\d{4}-[A-Z0-9]+$/.test(ticket_id)\n  && /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email);\n\nreturn [{\n  json: {\n    valid,\n    ticket_id,\n    email\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "id": "673ba42e-dd8d-41c7-a283-98f2d5655b54",
+      "name": "驗證工單編號與 Email"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "cachedResultName": "freshcare-web_ticket-contacts"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "ticket_id",
+              "keyValue": "={{ $('驗證工單編號與 Email').first().json.ticket_id }}"
+            },
+            {
+              "keyName": "customer_email",
+              "keyValue": "={{ $('驗證工單編號與 Email').first().json.email }}"
+            }
+          ]
+        },
+        "limit": 1
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        448,
+        0
+      ],
+      "id": "d8da68d2-8e42-4333-8bc0-16a62c283880",
+      "name": "Get Contact",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "b4b79a88-e1ba-41dc-a870-89d620242212",
+              "leftValue": "={{ $json.id !== undefined && $json.id !== null }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        672,
+        0
+      ],
+      "id": "9ee1eb1b-b6d5-46aa-83e8-f836469d9275",
+      "name": "If",
+      "notesInFlow": true,
+      "notes": "True：工單編號與 Email 匹配，繼續查詢。\nFalse：沒有匹配資料，回傳「查無符合的案件資料」。"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "cachedResultName": "freshcare-web_tickets"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "ticket_id",
+              "keyValue": "={{ $('驗證工單編號與 Email').first().json.ticket_id }}"
+            }
+          ]
+        },
+        "limit": 1
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        896,
+        -96
+      ],
+      "id": "3aad1dcf-ef57-4704-95fc-5d49b1c18c20",
+      "name": "Get Ticket",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "a207cbf9-5de5-460b-ae4e-254933c595fa",
+              "leftValue": "={{ $json.id !== undefined && $json.id !== null }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1120,
+        -96
+      ],
+      "id": "8733f835-fd38-4987-9866-4f88a6226ffc",
+      "name": "驗證工單主表是否存在？",
+      "notesInFlow": true,
+      "notes": "True：找到工單，繼續回傳案件資訊。\nFalse：主表資料缺漏，應回傳 HTTP 503，並記錄供後續修復，不應假裝查無工單。"
+    },
+    {
+      "parameters": {
+        "jsCode": "const ticket = $input.first().json;\n\nreturn [{\n  json: {\n    success: true,\n    ticket: {\n      ticket_id: ticket.ticket_id,\n      product_id: ticket.product_id,\n      issue_type: ticket.issue_type,\n      ticket_status: ticket.ticket_status,\n      review_status: ticket.review_status,\n      created_at: ticket.created_at,\n      closed_at: ticket.closed_at,\n      order_id: ticket.order_id ?? null,\n      received_date: ticket.received_date ?? null\n    }\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1344,
+        -192
+      ],
+      "id": "f74a41e7-9a21-4266-9a53-d00f22d68263",
+      "name": "Prepare Ticket Response"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\n  \"success\": false,\n  \"code\": \"TICKET_NOT_FOUND\",\n  \"message\": \"查無符合的案件資料，請確認工單編號與 Email。\"\n}",
+        "options": {
+          "responseCode": 404
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        896,
+        64
+      ],
+      "id": "e682f7e6-5430-413e-83a6-83f618f5c36e",
+      "name": "Respond to Webhook(查無案件)"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\n  \"success\": false,\n  \"code\": \"TICKET_DATA_UNAVAILABLE\",\n  \"message\": \"案件資料暫時無法查詢，請稍後再試。\"\n}",
+        "options": {
+          "responseCode": 503
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1344,
+        0
+      ],
+      "id": "eedf7e68-c536-4b57-8ecf-be263c9c64d9",
+      "name": "Respond to Webhook(查無工單)"
+    },
+    {
+      "parameters": {
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1568,
+        -192
+      ],
+      "id": "84c945d3-eca8-4edc-b281-0ca51f3a033f",
+      "name": "Respond to Webhook(回傳200)"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "驗證工單編號與 Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "驗證工單編號與 Email": {
+      "main": [
+        [
+          {
+            "node": "Get Contact",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Contact": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Get Ticket",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond to Webhook(查無案件)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Ticket": {
+      "main": [
+        [
+          {
+            "node": "驗證工單主表是否存在？",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "驗證工單主表是否存在？": {
+      "main": [
+        [
+          {
+            "node": "Prepare Ticket Response",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond to Webhook(查無工單)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Ticket Response": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook(回傳200)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "nodeGroups": [],
+  "tags": []
+}

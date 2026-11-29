@@ -4,7 +4,7 @@
 
 const EVENT_TYPE_LABELS: Record<string, string> = {
   submitted: '提交工單',
-  status_changed: '開始審核',
+  status_changed: '開始分析',
   ai_analyzed: 'AI 分析完成',
   reviewed: '人工審核完成',
   ticket_assigned: '確認分派',

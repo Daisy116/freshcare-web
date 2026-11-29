@@ -50,7 +50,8 @@ export interface TicketLookupApiTicket {
   product_id?: string
   product_name?: string
   issue_type?: string
-  order_number?: string
+  order_id?: string | null
+  order_number?: string | null
   purchase_quantity?: number | null
   purchase_channel?: string | null
   received_date?: string | null

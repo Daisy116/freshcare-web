@@ -1,0 +1,146 @@
+{
+  "name": "FreshCare - API - Get Demo Orders",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "freshcare/demo-orders",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "b9f2e37d-5899-4cd9-94dc-5f812c71f7d8",
+      "name": "Webhook"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "",
+          "mode": "list",
+          "cachedResultName": "freshcare-web_orders"
+        },
+        "returnAll": true
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        224,
+        0
+      ],
+      "id": "5e93a10e-25b1-4695-8cf6-0f8a6f24d867",
+      "name": "Get Demo Orders"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "",
+          "mode": "list",
+          "cachedResultName": "freshcare-web_products"
+        },
+        "returnAll": true
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        448,
+        0
+      ],
+      "id": "c19e192f-9da4-4381-9b28-120a1400d058",
+      "name": "Get Demo Products",
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const orders = $('Get Demo Orders').all().map(item => item.json);\nconst products = $('Get Demo Products').all().map(item => item.json);\n\n// 訂單狀態中文對照\nconst statusLabels = {\n  delivered: '已送達',\n  shipping: '配送中',\n  cancelled: '已取消',\n  pending: '待出貨',\n};\n\n// 只接受實際的 Boolean true 或文字 \"true\"\nfunction isTrue(value) {\n  return value === true ||\n    String(value).toLowerCase() === 'true';\n}\n\n// 日期整理：沒有資料就保持 null\nfunction dateValue(value) {\n  if (!value) return null;\n\n  const d = new Date(value);\n  return Number.isNaN(d.getTime())\n    ? null\n    : d.toISOString();\n}\n\n// 依商品 ID 建立索引\nconst productMap = new Map(\n  products.map(product => [\n    String(product.product_id).trim(),\n    product\n  ])\n);\n\n// 準備對前台公開的訂單清單\nconst result = orders\n  .filter(order => isTrue(order.is_active))\n  .map(order => {\n    const productId = String(order.product_id ?? '').trim();\n    const product = productMap.get(productId);\n\n    // 商品資料對應失敗時，明確報錯\n    if (!product) {\n      throw new Error(\n        `訂單 ${order.order_id} 找不到商品 ${productId}`\n      );\n    }\n\n    const quantity = Number(order.purchase_quantity);\n\n    if (!Number.isFinite(quantity) || quantity <= 0) {\n      throw new Error(\n        `訂單 ${order.order_id} 的購買數量無效`\n      );\n    }\n\n    return {\n      order_id: order.order_id,\n      product_id: productId,\n      product_name: product.product_name,\n      purchase_quantity: quantity,\n      purchase_channel: order.purchase_channel ?? '',\n      order_status: order.order_status,\n      order_status_label:\n        statusLabels[order.order_status] ?? order.order_status,\n      ordered_at: dateValue(order.ordered_at),\n      received_date: dateValue(order.received_date),\n      demo_scenario: order.demo_scenario ?? '',\n    };\n  })\n  .sort((a, b) =>\n    String(a.order_id).localeCompare(String(b.order_id))\n  );\n\nreturn [{\n  json: {\n    success: true,\n    count: result.length,\n    orders: result\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        0
+      ],
+      "id": "0fd58625-9310-49ee-a19d-f804e8aaaa3e",
+      "name": "Prepare Demo Orders"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        896,
+        0
+      ],
+      "id": "5fdb03b3-1d28-4d8e-96b9-0f93c4227f2a",
+      "name": "Respond Demo Orders"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Get Demo Orders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Demo Orders": {
+      "main": [
+        [
+          {
+            "node": "Get Demo Products",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Demo Products": {
+      "main": [
+        [
+          {
+            "node": "Prepare Demo Orders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Demo Orders": {
+      "main": [
+        [
+          {
+            "node": "Respond Demo Orders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "meta": {},
+  "nodeGroups": [],
+  "tags": []
+}

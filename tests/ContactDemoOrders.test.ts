@@ -55,6 +55,17 @@ describe('Demo order selection', () => {
     wrapper.unmount()
   })
 
+  it('copies the selected DEMO-ORD-2026-032 order fields into the submission draft', async () => {
+    const selectedOrder = { ...orders[1], order_id: 'DEMO-ORD-2026-032', product_id: 'P001', received_date: '2026-11-13T00:00:00+08:00' }
+    vi.mocked(fetch).mockResolvedValue({ ok: true, json: async () => ({ success: true, count: 1, orders: [selectedOrder] }) } as Response)
+    const wrapper = await open()
+    await wrapper.get('.demo-order').trigger('click')
+    expect(useTicketDraft().draft).toMatchObject({ orderNumber: selectedOrder.order_id, deliveryDate: '2026-11-13' })
+    expect((wrapper.get('#order-number').element as HTMLInputElement).value).toBe(selectedOrder.order_id)
+    expect((wrapper.get('#delivery-date').element as HTMLInputElement).value).toBe('2026-11-13')
+    wrapper.unmount()
+  })
+
   it('shows loading, error with retry, and empty states', async () => {
     let resolve!: (value: Response | PromiseLike<Response>) => void
     vi.mocked(fetch).mockImplementationOnce(() => new Promise(r => { resolve = r }) as Promise<Response>)

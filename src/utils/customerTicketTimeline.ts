@@ -6,7 +6,7 @@ const events: Record<string, [string, string]> = {
   submitted: ['提交工單', '已收到您的問題反映。'],
   received: ['提交工單', '已收到您的問題反映。'],
   已受理: ['已受理', '已收到您的問題反映。'],
-  status_changed: ['開始審核', '客服人員已開始確認您的問題。'],
+  status_changed: ['開始分析', '客服人員已開始確認您的問題。'],
   under_review: ['審核中', '客服人員正在確認您的問題。'],
   reviewed: ['人工審核完成', '客服人員已完成問題審核。'],
   ticket_assigned: ['分派處理', '案件已分派至負責單位處理。'],

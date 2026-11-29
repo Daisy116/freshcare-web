@@ -1,0 +1,116 @@
+{
+  "name": "FreshCare - API - Admin List Tickets",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "freshcare/admin/tickets",
+        "authentication": "basicAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "17214b03-9ae1-468d-a086-882f04377410",
+      "name": "Webhook"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "",
+          "mode": "list",
+          "cachedResultName": "freshcare-web_tickets"
+        },
+        "returnAll": true
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        224,
+        0
+      ],
+      "id": "539810a5-d17a-433f-ac72-801f4ba92805",
+      "name": "Get All Tickets",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = $input.all()\n  .map(item => item.json)\n  .filter(row => row.ticket_id);\n\nconst tickets = rows.map(row => ({\n  ticket_id: row.ticket_id,\n  product_id: row.product_id,\n  product_name: row.product_name ?? null,\n  issue_type: row.issue_type,\n  issue_summary: row.issue_summary ?? null,\n  ai_department: row.ai_department ?? null,\n  ai_priority: row.ai_priority ?? null,\n  review_status: row.review_status,\n  ticket_status: row.ticket_status,\n  created_at: row.created_at,\n  reviewed_at: row.reviewed_at ?? null,\n  closed_at: row.closed_at ?? null\n}));\n\ntickets.sort((a, b) =>\n  new Date(b.created_at).getTime() -\n  new Date(a.created_at).getTime()\n);\n\nreturn [{\n  json: {\n    success: true,\n    count: tickets.length,\n    tickets\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ],
+      "id": "3f220b95-3c18-459c-a96c-f2e6ce952789",
+      "name": "Format Ticket List"
+    },
+    {
+      "parameters": {
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        672,
+        0
+      ],
+      "id": "521196ce-5df0-4c1f-982c-d21366a068cb",
+      "name": "Respond to Webhook"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Get All Tickets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get All Tickets": {
+      "main": [
+        [
+          {
+            "node": "Format Ticket List",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Ticket List": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "nodeGroups": [],
+  "tags": []
+}

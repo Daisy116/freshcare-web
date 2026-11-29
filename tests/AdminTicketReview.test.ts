@@ -310,8 +310,8 @@ describe('admin ticket review action', () => {
       aiSuggestion: { category: '商品品質', department: '品管組', action: '', priority: 'high' as const, reason: '商品有碰傷' },
       events: [{
         id: 'EV-REVIEW',
-        title: '開始審核',
-        description: '專員已開始審核工單。',
+        title: '開始分析',
+        description: '專員已開始分析工單。',
         timestamp: '2026-11-21T08:00:00.000Z',
         complete: true,
       }],
@@ -357,7 +357,7 @@ describe('admin ticket review action', () => {
     expect(wrapper.get('[role="combobox"][aria-label="工單狀態"]').attributes('data-value')).toBe('received')
     expect(wrapper.get('.admin-detail-heading h2').text()).toContain(received.id)
     expect(wrapper.find('.admin-review-actions').exists()).toBe(true)
-    expect(wrapper.text()).toContain('專員已開始審核工單。')
+    expect(wrapper.text()).toContain('專員已開始分析工單。')
     expect(wrapper.text()).toContain('商品有碰傷')
     expect(wrapper.find('.admin-approve-button').exists()).toBe(false)
     expect(wrapper.findAll('.admin-kpi-value')[3]?.text()).toBe('50%')
@@ -445,7 +445,7 @@ describe('admin ticket review action', () => {
     const received = { ...mockAdminTickets[0]!, status: 'received' as const }
     fetchTicketsMock.mockResolvedValue([received])
     fetchDetailMock.mockResolvedValue({ ticket: received, warnings: [] })
-    startReviewMock.mockRejectedValue(new Error('此工單狀態已變更，無法開始審核；請重新整理工單資料。（HTTP 409）'))
+    startReviewMock.mockRejectedValue(new Error('此工單狀態已變更，無法開始分析；請重新整理工單資料。（HTTP 409）'))
 
     const { default: AdminDashboardPage } = await import('../src/pages/AdminDashboardPage.vue')
     wrapper = mount(AdminDashboardPage)

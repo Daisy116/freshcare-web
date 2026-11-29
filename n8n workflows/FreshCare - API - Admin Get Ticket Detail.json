@@ -1,0 +1,368 @@
+{
+  "name": "FreshCare - API - Admin Get Ticket Detail",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "freshcare/admin/ticket-detail",
+        "authentication": "basicAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "4c2e4592-65aa-4273-b53f-181f5a4891c6",
+      "name": "Webhook"
+    },
+    {
+      "parameters": {
+        "jsCode": "const query = $input.first().json.query ?? {};\n\nconst ticket_id = String(query.ticket_id ?? '')\n  .trim()\n  .toUpperCase();\n\nconst valid = /^CS-\\d{4}-[A-Z0-9]+$/.test(ticket_id);\n\nreturn [{\n  json: { ticket_id, valid }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "id": "d22caea6-53fd-4f4b-a271-1c31199c8700",
+      "name": "Validate Ticket ID"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "",
+          "mode": "list",
+          "cachedResultName": "freshcare-web_tickets"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "ticket_id",
+              "keyValue": "={{ $('Validate Ticket ID').first().json.ticket_id }}"
+            }
+          ]
+        },
+        "limit": 1
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        624,
+        -96
+      ],
+      "id": "277fd2a0-a76b-4c4d-9b21-ed16da2cd3a3",
+      "name": "Get Ticket",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "e913c257-275d-4d9d-9fb3-c55757f94238",
+              "leftValue": "={{ $json.ticket_id !== undefined && $json.ticket_id !== null }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        848,
+        -96
+      ],
+      "id": "e9aac06a-b4eb-4528-b8a8-06e8fe629f3a",
+      "name": "If Ticket Exists?",
+      "notesInFlow": true,
+      "notes": "True → 繼續 Get Contact。\nFalse → Respond to Webhook，HTTP 404。"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "b744bff6-5943-4445-9e12-f097e6873825",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        400,
+        0
+      ],
+      "id": "eb99df4c-91e7-41b5-9aea-eb53ab359c65",
+      "name": "If Ticket ID Valid?"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "",
+          "mode": "list",
+          "cachedResultName": "freshcare-web_ticket-contacts"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "ticket_id",
+              "keyValue": "={{ $('Validate Ticket ID').first().json.ticket_id }}"
+            }
+          ]
+        },
+        "limit": 1
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1072,
+        -192
+      ],
+      "id": "2c7d6aa4-49d4-4d1b-b25d-0d4531cbe2e5",
+      "name": "Get Contact",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "",
+          "mode": "list",
+          "cachedResultName": "freshcare-web_ticket-events"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "ticket_id",
+              "keyValue": "={{ $('Validate Ticket ID').first().json.ticket_id }}"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1296,
+        -192
+      ],
+      "id": "18b96965-6489-4123-9cb4-2cc5fe5cd4e4",
+      "name": "Get Events",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const ticket = $('Get Ticket').first().json;\nconst contactRow = $('Get Contact').first().json;\n\nconst contact = contactRow.ticket_id\n  ? {\n      customer_name: contactRow.customer_name,\n      customer_email: contactRow.customer_email,\n      customer_phone: contactRow.customer_phone,\n      original_message: contactRow.original_message\n    }\n  : null;\n\nconst events = $input.all()\n  .map(item => item.json)\n  .filter(row => row.event_id)\n  .map(row => ({\n    event_id: row.event_id,\n    event_type: row.event_type,\n    actor_type: row.actor_type,\n    event_detail: row.event_detail,\n    duration_ms: row.duration_ms,\n    created_at: row.created_at\n  }))\n  .sort((a, b) =>\n    new Date(a.created_at).getTime() -\n    new Date(b.created_at).getTime()\n  );\n\nreturn [{\n  json: {\n    success: true,\n    ticket,\n    contact,\n    events,\n    warnings: contact ? [] : ['CONTACT_MISSING']\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1520,
+        -192
+      ],
+      "id": "502306bf-b716-42df-a553-3c2f9e5c61be",
+      "name": "Prepare Detail Response"
+    },
+    {
+      "parameters": {
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1744,
+        -192
+      ],
+      "id": "8e28f1ff-a9b0-434c-aab2-599a82bac22a",
+      "name": "Respond to Webhook(200)"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\n  \"success\": false,\n  \"code\": \"TICKET_NOT_FOUND\",\n  \"message\": \"查無此工單\"\n}",
+        "options": {
+          "responseCode": 404
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1072,
+        0
+      ],
+      "id": "6c5fd53e-e7bd-4b29-b318-991be422825d",
+      "name": "Respond to Webhook(404)"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\n  \"success\": false,\n  \"code\": \"INVALID_TICKET_ID\",\n  \"message\": \"工單編號格式不正確\"\n}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        624,
+        96
+      ],
+      "id": "0cc64f17-a2f5-4623-b518-860ef4c65cd9",
+      "name": "Respond to Webhook(400)"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Validate Ticket ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Ticket ID": {
+      "main": [
+        [
+          {
+            "node": "If Ticket ID Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Ticket": {
+      "main": [
+        [
+          {
+            "node": "If Ticket Exists?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If Ticket ID Valid?": {
+      "main": [
+        [
+          {
+            "node": "Get Ticket",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond to Webhook(400)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If Ticket Exists?": {
+      "main": [
+        [
+          {
+            "node": "Get Contact",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond to Webhook(404)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Contact": {
+      "main": [
+        [
+          {
+            "node": "Get Events",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Events": {
+      "main": [
+        [
+          {
+            "node": "Prepare Detail Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Detail Response": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook(200)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "nodeGroups": [],
+  "tags": []
+}

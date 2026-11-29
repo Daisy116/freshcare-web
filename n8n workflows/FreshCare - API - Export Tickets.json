@@ -1,0 +1,318 @@
+{
+  "name": "FreshCare - API - Export Tickets",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "freshcare/export-tickets",
+        "authentication": "basicAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "c32c3d7a-aaed-4c77-b7b1-2524485fee66",
+      "name": "Webhook"
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $input.first().json.body ?? {};\n\nconst rawIds = body.ticket_ids;\n\nconst validArray = Array.isArray(rawIds);\n\nconst ticket_ids = validArray\n  ? [...new Set(rawIds.map(id => String(id).trim()))]\n  : [];\n\nconst valid =\n  validArray &&\n  ticket_ids.length > 0 &&\n  ticket_ids.length <= 100 &&\n  ticket_ids.every(id =>\n    /^CS-[A-Z0-9-]+$/.test(id)\n  );\n\nreturn [{\n  json: {\n    valid,\n    ticket_ids,\n    count: ticket_ids.length,\n    message: valid\n      ? '匯出請求驗證成功'\n      : '請提供 1～100 筆有效工單編號'\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "id": "b94e700d-962f-4c51-962e-67eb3ac7675d",
+      "name": "Validate Export Request",
+      "notesInFlow": true,
+      "notes": "這個節點負責驗證：\n- ticket_ids 必須是陣列。\n- 至少有一筆工單、最多 100 筆。\n- 去除重複的工單編號。\n- 檢查工單編號格式。"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "c397960d-e35d-4379-82ff-c6d9aa605ac5",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        448,
+        0
+      ],
+      "id": "0552fe2d-1835-4cc5-adde-3be7f432ff16",
+      "name": "Is Export Request Valid?"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{{\n  {\n    success: false,\n    message: $json.message\n  }\n}}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        672,
+        96
+      ],
+      "id": "d49dd093-f4a6-44d9-83b0-e97e3235bae5",
+      "name": "Respond Invalid Export"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "",
+          "mode": "list",
+          "cachedResultName": "freshcare-web_tickets"
+        },
+        "returnAll": true
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        672,
+        -96
+      ],
+      "id": "d5b0f243-77af-4a46-8f8a-159896e092c8",
+      "name": "Get Export Tickets"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "",
+          "mode": "list",
+          "cachedResultName": "freshcare-web_ticket-contacts"
+        },
+        "returnAll": true
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        896,
+        -96
+      ],
+      "id": "7b38eb55-c49e-4c90-a2dc-2c2787bc3f11",
+      "name": "Get Export Contacts",
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "",
+          "mode": "list",
+          "cachedResultName": "freshcare-web_ticket-events"
+        },
+        "returnAll": true
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1120,
+        -96
+      ],
+      "id": "6e88b766-20ea-495a-9486-16e57acf1144",
+      "name": "Get Export Events",
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const ids = $('Validate Export Request').first().json.ticket_ids;\n\nconst tickets = $('Get Export Tickets').all().map(i => i.json);\nconst contacts = $('Get Export Contacts').all().map(i => i.json);\nconst events = $('Get Export Events').all().map(i => i.json);\n\n// 1. 中文對照表\nconst issueLabels = {\n  delivery: '配送問題',\n  quality: '商品品質／腐敗異常',\n  quantity: '商品數量短少',\n  modify: '訂單修改',\n  preservation: '保存與食用諮詢',\n  damage: '運送損傷',\n  'wrong-item': '商品錯誤',\n  other: '其他問題',\n};\n\nconst categoryLabels = {\n  delivery: '配送延遲',\n  quality: '商品品質異常',\n  quantity: '數量短少',\n  damage: '運送損傷',\n  'wrong-item': '商品錯誤',\n  preservation: '保存與食用諮詢',\n  modify: '訂單修改',\n  other: '其他問題',\n};\n\nconst statusLabels = {\n  received: '已受理',\n  under_review: '審核中',\n  assigned: '已分派',\n  waiting_customer: '待補充資料',\n  closed: '已結案',\n};\n\nconst priorityLabels = {\n  high: '高',\n  medium: '中',\n  low: '低',\n};\n\nconst resolutionLabels = {\n  assigned: '確認分派',\n  waiting_customer: '要求補件',\n  closed: '直接結案',\n};\n\n// 2. 共用函式\n\nfunction label(value, mapping) {\n  if (value === null || value === undefined || value === '') {\n    return '';\n  }\n  const key = String(value).trim();\n  return mapping[key] ?? key;\n}\n\nfunction formatDate(value) {\n  if (!value) return '';\n\n  const date = new Date(value);\n  if (Number.isNaN(date.getTime())) return '';\n\n  const parts = new Intl.DateTimeFormat('en-CA', {\n    timeZone: 'Asia/Taipei',\n    year: 'numeric',\n    month: '2-digit',\n    day: '2-digit',\n    hour: '2-digit',\n    minute: '2-digit',\n    hourCycle: 'h23',\n  }).formatToParts(date);\n\n  const get = type =>\n    parts.find(p => p.type === type)?.value ?? '';\n\n  return (\n    `${get('year')}/${get('month')}/${get('day')} ` +\n    `${get('hour')}:${get('minute')}`\n  );\n}\n\n// 避免 Excel 將文字當成公式執行\nfunction safe(value) {\n  if (value === null || value === undefined) return '';\n\n  const str = String(value);\n\n  return /^[\\s\\u0000-\\u001f]*[=+\\-@]/.test(str)\n    ? \"'\" + str\n    : str;\n}\n\n// 從 event_detail 中擷取指定標籤後面的內容\nfunction extract(text, key, nextKeys = []) {\n  const source = String(text ?? '');\n  const index = source.indexOf(key);\n\n  if (index < 0) return '';\n\n  const remaining = source.slice(index + key.length);\n\n  let endIndex = remaining.length;\n\n  for (const next of nextKeys) {\n    const index = remaining.indexOf(next);\n    if (index >= 0 && index < endIndex) {\n      endIndex = index;\n    }\n  }\n\n  return remaining\n    .slice(0, endIndex)\n    .trim()\n    .replace(/[。；\\s]+$/, '');\n}\n\n// 3. 建立資料索引\n\nconst ticketMap = new Map(\n  tickets.map(t => [t.ticket_id, t])\n);\n\nconst contactMap = new Map(\n  contacts.map(c => [c.ticket_id, c])\n);\n\nconst eventMap = new Map();\n\nfor (const event of events) {\n  if (!eventMap.has(event.ticket_id)) {\n    eventMap.set(event.ticket_id, []);\n  }\n\n  eventMap.get(event.ticket_id).push(event);\n}\n\n// 4. 逐張工單整理匯出資料\n\nconst rows = [];\n\nfor (const id of ids) {\n  const t = ticketMap.get(id);\n\n  if (!t) {\n    throw new Error(`找不到指定工單：${id}，已停止匯出`);\n  }\n\n  const c = contactMap.get(id) ?? {};\n  const history = eventMap.get(id) ?? [];\n\n  // 根據最終狀態尋找對應處置事件\n  const finalType = {\n    assigned: 'ticket_assigned',\n    waiting_customer: 'supplement_requested',\n    closed: 'ticket_closed',\n  }[t.ticket_status];\n\n  const finalEvent = finalType\n    ? history\n        .filter(e => e.event_type === finalType)\n        .sort((a, b) =>\n          new Date(b.created_at).getTime() -\n          new Date(a.created_at).getTime()\n        )[0]\n    : undefined;\n\n  const detail = finalEvent?.event_detail ?? '';\n\n  // 5. 擷取人工處置說明\n  let actionNote = '';\n\n  if (t.ticket_status === 'assigned') {\n    actionNote = extract(\n      detail,\n      '人工審核備註：'\n    );\n\n  } else if (t.ticket_status === 'waiting_customer') {\n    actionNote = extract(\n      detail,\n      '補件內容：',\n      ['人工審核備註：']\n    );\n\n  } else if (t.ticket_status === 'closed') {\n    actionNote = extract(\n      detail,\n      '結案原因與處置說明：'\n    );\n  }\n\n  // 6. 判斷 AI 使用情況\n  const usedAI = [\n    t.ai_category,\n    t.ai_department,\n    t.ai_priority,\n    t.ai_reason,\n  ].some(value =>\n    value !== null &&\n    value !== undefined &&\n    String(value).trim() !== ''\n  );\n\n  const aiUsage = usedAI\n    ? '已使用 AI'\n    : '未使用 AI';\n\n  // 7. 判斷最終處置方式\n  const resolution =\n    resolutionLabels[t.ticket_status] ??\n    '尚未完成處置';\n\n  // 只有「已分派」才需要人工最終分派部門\n  const reviewDepartment =\n    t.review_department ||\n    (\n      ['waiting_customer', 'closed'].includes(t.ticket_status)\n        ? '不適用'\n        : ''\n    );\n\n  // 8. 組成 20 個中文欄位\n  const row = {\n    '工單編號': t.ticket_id,\n    '建立時間': formatDate(t.created_at),\n    '訂單編號': t.order_id,\n    '商品名稱': t.product_name,\n    '購買數量': t.purchase_quantity,\n    '購買管道': t.purchase_channel,\n    '問題類型': label(t.issue_type, issueLabels),\n    '顧客描述': c.original_message,\n    '希望處理方式': t.desired_resolution,\n\n    'AI 使用情況': aiUsage,\n    \n    'AI 建議類別': usedAI\n      ? label(t.ai_category, categoryLabels)\n      : '未使用 AI',\n    \n    'AI 建議部門': usedAI\n      ? t.ai_department\n      : '未使用 AI',\n    \n    'AI 建議優先級': usedAI\n      ? label(t.ai_priority, priorityLabels)\n      : '未使用 AI',\n    \n    'AI 分析原因': usedAI\n      ? t.ai_reason\n      : '未使用 AI',\n\n\n    '人工最終分派部門': reviewDepartment,\n    '工單狀態': label(t.ticket_status, statusLabels),\n    '最終處置方式': resolution,\n    '人工處置說明/結案原因': actionNote,\n    '處置決策時間': formatDate(finalEvent?.created_at),\n    '結案時間': formatDate(t.closed_at),\n  };\n\n  rows.push({\n    json: Object.fromEntries(\n      Object.entries(row).map(([key, value]) => [\n        key,\n        safe(value),\n      ])\n    ),\n  });\n}\n\n// 9. 檢查輸出筆數\nif (rows.length !== ids.length) {\n  throw new Error('匯出筆數與要求筆數不一致');\n}\n\nreturn rows;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1344,
+        -96
+      ],
+      "id": "f4a6fd6a-5c70-4db6-9499-9e6e97df776e",
+      "name": "Prepare Export Data",
+      "notesInFlow": true,
+      "notes": "這個節點要完成五件事：\n1. 讀取前端指定的 ticket_ids。\n2. 從三張 Data Table 對應出工單資料。\n3. 將問題類型、AI 分類、優先級、工單狀態轉成中文。\n4. 從事件中擷取人工備註、補件或結案說明。\n5. 輸出 每張工單一個 Item，共 19 個中文欄位。"
+    },
+    {
+      "parameters": {
+        "options": {
+          "fileName": "FreshCare_Tickets.csv",
+          "headerRow": true
+        }
+      },
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        1568,
+        -96
+      ],
+      "id": "6d9d5870-dffc-4aa7-b22a-d28e7f440b35",
+      "name": "Convert to CSV"
+    },
+    {
+      "parameters": {
+        "respondWith": "binary",
+        "responseDataSource": "set",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/csv; charset=utf-8"
+              },
+              {
+                "name": "Content-Disposition",
+                "value": "attachment; filename=\"FreshCare_Tickets.csv\""
+              }
+            ]
+          }
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1792,
+        -96
+      ],
+      "id": "9e0889ef-1a4f-4fc4-99cf-b09b977d3d9f",
+      "name": "Respond Export File"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Validate Export Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Export Request": {
+      "main": [
+        [
+          {
+            "node": "Is Export Request Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Export Request Valid?": {
+      "main": [
+        [
+          {
+            "node": "Get Export Tickets",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Invalid Export",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Export Tickets": {
+      "main": [
+        [
+          {
+            "node": "Get Export Contacts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Export Contacts": {
+      "main": [
+        [
+          {
+            "node": "Get Export Events",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Export Events": {
+      "main": [
+        [
+          {
+            "node": "Prepare Export Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Export Data": {
+      "main": [
+        [
+          {
+            "node": "Convert to CSV",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Convert to CSV": {
+      "main": [
+        [
+          {
+            "node": "Respond Export File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "nodeGroups": [],
+  "tags": []
+}

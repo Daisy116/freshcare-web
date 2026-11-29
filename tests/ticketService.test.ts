@@ -29,6 +29,23 @@ describe('mock ticket service', () => {
     expect((await getTicketStatus(submitted.ticketNumber, 'wrong@example.com')).kind).toBe('verification-failed')
     expect((await getTicketStatus('FC00000000-XXXX', form.email)).kind).toBe('not-found')
   })
+  it('preserves submitted order/date values in Mock lookup after the draft changes', async () => {
+    const selected = { ...form, orderNumber: 'DEMO-ORD-2026-032', deliveryDate: '2026-11-13' }
+    const submitted = await submitTicket(selected)
+    selected.orderNumber = 'LATER-EDIT'
+    selected.deliveryDate = ''
+    const result = await getTicketStatus(submitted.ticketNumber, form.email)
+    expect(result).toMatchObject({ kind: 'found', ticket: { orderNumber: 'DEMO-ORD-2026-032', receivedDate: '2026-11-13' } })
+  })
+
+  it('does not fabricate unavailable order or received date values in Mock mode', async () => {
+    const submitted = await submitTicket({ ...form, orderNumber: 'STALE', orderNumberUnavailable: true })
+    const result = await getTicketStatus(submitted.ticketNumber, form.email)
+    expect(result.kind).toBe('found')
+    if (result.kind !== 'found') throw new Error('Expected a verified ticket')
+    expect(result.ticket.orderNumber).toBeUndefined()
+    expect(result.ticket.receivedDate).toBeUndefined()
+  })
 })
 
 describe('API ticket submission', () => {
@@ -188,6 +205,52 @@ describe('API ticket submission', () => {
       const { getTicketStatus: offlineLookup } = await import('../src/services/ticketService')
       await expect(offlineLookup('FC-API-001', 'customer@example.com')).rejects.toThrow('無法連線至案件查詢服務')
     })
+  })
+
+  it('preserves the selected order and received date in the existing create-ticket contract', async () => {
+    vi.stubEnv('VITE_TICKET_API_MODE', 'api')
+    vi.stubEnv('PROD', false)
+    vi.resetModules()
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ ticket_id: 'CS-ORDER', created_at: '2026-11-27T08:00:00Z', ticket_status: 'received' })))
+    vi.stubGlobal('fetch', fetchMock)
+    const { submitTicket: submit } = await import('../src/services/ticketService')
+    const selected = { ...form, orderNumber: 'DEMO-ORD-2026-032', deliveryDate: '2026-11-13' }
+    await submit(selected, 'order-fields-request')
+    const payload = JSON.parse(String(fetchMock.mock.calls[0]![1].body))
+    expect(payload).toMatchObject({ orderNumber: selected.orderNumber, deliveryDate: selected.deliveryDate })
+  })
+
+  it.each([
+    { fields: { order_id: 'DEMO-ORD-2026-032', received_date: '2026-11-12T16:00:00.000Z' }, expected: 'DEMO-ORD-2026-032' },
+    { fields: { order_id: 'CANONICAL', order_number: 'LEGACY', received_date: '2026-11-13T00:00:00Z' }, expected: 'CANONICAL' },
+    { fields: { order_id: null, order_number: 'LEGACY', received_date: null }, expected: 'LEGACY' },
+    { fields: { order_id: '  ', order_number: ' LEGACY ', received_date: '' }, expected: 'LEGACY' },
+    { fields: { order_number: 'LEGACY' }, expected: 'LEGACY' },
+    { fields: { order_id: null, order_number: null, received_date: null }, expected: undefined },
+    { fields: { received_date: 'not-a-date' }, expected: undefined },
+    { fields: {}, expected: undefined },
+  ])('maps canonical/legacy lookup fields without inventing missing data ($fields)', async ({ fields, expected }) => {
+    vi.stubEnv('VITE_TICKET_API_MODE', 'api')
+    vi.stubEnv('PROD', false)
+    vi.resetModules()
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ success: true, ticket: { ticket_id: 'CS-ORDER', ticket_status: 'received', created_at: '2026-11-27T08:00:00Z', ...fields } })))
+    vi.stubGlobal('fetch', fetchMock)
+    const { getTicketStatus: lookup } = await import('../src/services/ticketService')
+    const result = await lookup('CS-ORDER', form.email)
+    expect(result.kind).toBe('found')
+    if (result.kind !== 'found') throw new Error('Expected a verified ticket')
+    expect(result.ticket.orderNumber).toBe(expected)
+    expect(result.ticket.receivedDate).toBe(fields.received_date && Number.isFinite(Date.parse(fields.received_date)) ? fields.received_date : undefined)
+    expect(fetchMock).toHaveBeenCalledExactlyOnceWith('/api/track', expect.any(Object))
+  })
+
+  it.each([{ order_id: 123 }, { order_number: {} }, { received_date: false }])('rejects invalid order field types (%j)', async (fields) => {
+    vi.stubEnv('VITE_TICKET_API_MODE', 'api')
+    vi.stubEnv('PROD', false)
+    vi.resetModules()
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ ticket_id: 'CS-ORDER', ticket_status: 'received', created_at: '2026-11-27T08:00:00Z', ...fields }))))
+    const { getTicketStatus: lookup } = await import('../src/services/ticketService')
+    await expect(lookup('CS-ORDER', form.email)).rejects.toThrow('回傳格式不正確')
   })
 
   it('does not send photos in API mode and reports that attachments are unsupported', async () => {

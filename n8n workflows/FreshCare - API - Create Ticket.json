@@ -1,0 +1,692 @@
+{
+  "name": "FreshCare - API - Create Ticket",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "freshcare/tickets",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "f01dd050-3c80-4b92-b974-f526fdfe1e7d",
+      "name": "Webhook"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({\n  success: true,\n  ticket_id: $('Prepare Ticket Data').first().json.tickets.ticket_id,\n  ticket_status: 'received',\n  created_at: $('Prepare Ticket Data').first().json.tickets.created_at\n}) }}",
+        "options": {
+          "responseCode": 201
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1632,
+        96
+      ],
+      "id": "a5ee04ed-4c67-42dd-905d-f3af77291bdf",
+      "name": "Respond to Webhook"
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $input.first().json.body;\n\n// 1. 驗證必要欄位\nif (!body.request_id || !/^[0-9a-f-]{36}$/i.test(body.request_id)) {\n  throw new Error(\"無效的 request_id\");\n}\n\nif (!body.name?.trim() || !body.email?.trim()) {\n  throw new Error(\"姓名與 Email 為必填\");\n}\n\nif (!body.product_id || !body.issueType || !body.description?.trim()) {\n  throw new Error(\"商品、問題類型與描述為必填\");\n}\n\nif (body.privacyAccepted !== true) {\n  throw new Error(\"尚未同意個資處理\");\n}\n\nif (!body.orderNumberUnavailable && !body.orderNumber?.trim()) {\n  throw new Error(\"請提供訂單編號或勾選無法提供\");\n}\n\nif (!Number.isInteger(body.quantity) || body.quantity < 1) {\n  throw new Error(\"購買數量必須為正整數\");\n}\n\n// 2. 產生工單資訊\nconst now = new Date().toISOString();\nconst ticketId =\n  `CS-${now.slice(0, 4)}-${body.request_id.replace(/-/g, \"\").slice(0, 12).toUpperCase()}`;\n\n// 3. 整理三張資料表的內容\nreturn [{\n  json: {\n    tickets: {\n      ticket_id: ticketId,\n      request_id: body.request_id,\n      order_id: body.orderNumber?.trim() || \"\",\n      product_id: body.product_id,\n      purchase_quantity: body.quantity,\n      purchase_channel: body.channel || \"\",\n      received_date: body.deliveryDate || null,\n      issue_type: body.issueType,\n      desired_resolution: body.resolution || \"\",\n      review_status: \"pending\",\n      ticket_status: \"received\",\n      created_at: now\n    },\n\n    ticket_contacts: {\n      ticket_id: ticketId,\n      customer_name: body.name.trim(),\n      customer_email: body.email.trim(),\n      customer_phone: body.phone || \"\",\n      original_message: body.description.trim()\n    },\n\n    ticket_events: {\n      event_id: `EVT-${body.request_id}`,\n      ticket_id: ticketId,\n      event_type: \"submitted\",\n      actor_type: \"system\",\n      event_detail: \"顧客提交客訴表單\",\n      duration_ms: 0,\n      created_at: now\n    }\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "id": "6fa3eef3-b3d7-4822-939c-cf8dc745426e",
+      "name": "Prepare Ticket Data",
+      "notesInFlow": true,
+      "notes": "目前 Code Node 使用 throw new Error() 來驗證資料。 這方便我們先測試，但正式版要改成可回傳 HTTP 400 的錯誤分支，避免所有驗證失敗都變成 HTTP 500。寫入三張表時也要處理部分成功、部分失敗的情況。"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "cachedResultName": "freshcare-web_tickets"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "request_id",
+              "keyValue": "={{ $json.tickets.request_id }}"
+            }
+          ]
+        },
+        "limit": 1
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        448,
+        0
+      ],
+      "id": "de68bf26-4f63-4907-a64b-2e61b8fe9202",
+      "name": "Check Duplicate Request",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "a6b3561e-4c56-4b2e-ae67-e4b64e5e433e",
+              "leftValue": "={{ $json.id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        672,
+        0
+      ],
+      "id": "8fddb807-9258-46af-82be-9772cb9a1f3a",
+      "name": "是否已存在相同 request_id？"
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "cachedResultName": "freshcare-web_tickets"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "ticket_id": "={{ $('Prepare Ticket Data').first().json.tickets.ticket_id }}",
+            "request_id": "={{ $('Prepare Ticket Data').first().json.tickets.request_id }}",
+            "order_id": "={{ $('Prepare Ticket Data').first().json.tickets.order_id }}",
+            "product_id": "={{ $('Prepare Ticket Data').first().json.tickets.product_id }}",
+            "product_name": "={{ $('Get Product').first().json.product_name }}",
+            "purchase_quantity": "={{ $('Prepare Ticket Data').first().json.tickets.purchase_quantity }}",
+            "purchase_channel": "={{ $('Prepare Ticket Data').first().json.tickets.purchase_channel }}",
+            "received_date": "={{ $('Prepare Ticket Data').first().json.tickets.received_date }}",
+            "issue_type": "={{ $('Prepare Ticket Data').first().json.tickets.issue_type }}",
+            "desired_resolution": "={{ $('Prepare Ticket Data').first().json.tickets.desired_resolution }}",
+            "review_status": "={{ $('Prepare Ticket Data').first().json.tickets.review_status }}",
+            "ticket_status": "={{ $('Prepare Ticket Data').first().json.tickets.ticket_status }}",
+            "attachment_refs": "={{ $('Prepare Ticket Data').first().json.tickets.attachment_refs }}",
+            "created_at": "={{ $('Prepare Ticket Data').first().json.tickets.created_at }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "ticket_id",
+              "displayName": "ticket_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "request_id",
+              "displayName": "request_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "order_id",
+              "displayName": "order_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "product_id",
+              "displayName": "product_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "product_name",
+              "displayName": "product_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "purchase_quantity",
+              "displayName": "purchase_quantity",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "purchase_channel",
+              "displayName": "purchase_channel",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "received_date",
+              "displayName": "received_date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "issue_type",
+              "displayName": "issue_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "issue_summary",
+              "displayName": "issue_summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "desired_resolution",
+              "displayName": "desired_resolution",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "ai_category",
+              "displayName": "ai_category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "ai_department",
+              "displayName": "ai_department",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "ai_priority",
+              "displayName": "ai_priority",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "ai_reason",
+              "displayName": "ai_reason",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "review_department",
+              "displayName": "review_department",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "review_status",
+              "displayName": "review_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "ticket_status",
+              "displayName": "ticket_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "attachment_refs",
+              "displayName": "attachment_refs",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "reviewed_at",
+              "displayName": "reviewed_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "closed_at",
+              "displayName": "closed_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1040,
+        96
+      ],
+      "id": "5c8ebdce-098a-4554-9eca-f96533be3279",
+      "name": "Insert Ticket"
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "cachedResultName": "freshcare-web_ticket-contacts"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "ticket_id": "={{ $('Prepare Ticket Data').first().json.ticket_contacts.ticket_id }}",
+            "customer_name": "={{ $('Prepare Ticket Data').first().json.ticket_contacts.customer_name }}",
+            "customer_email": "={{ $('Prepare Ticket Data').first().json.ticket_contacts.customer_email }}",
+            "customer_phone": "={{ $('Prepare Ticket Data').first().json.ticket_contacts.customer_phone }}",
+            "original_message": "={{ $('Prepare Ticket Data').first().json.ticket_contacts.original_message }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "ticket_id",
+              "displayName": "ticket_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "customer_name",
+              "displayName": "customer_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "customer_email",
+              "displayName": "customer_email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "customer_phone",
+              "displayName": "customer_phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "original_message",
+              "displayName": "original_message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1216,
+        96
+      ],
+      "id": "9901aafc-a023-4b4e-b16a-b4528609b2b0",
+      "name": "Insert Ticket Contact"
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "cachedResultName": "freshcare-web_ticket-events"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "ticket_id": "={{ $('Prepare Ticket Data').first().json.ticket_events.ticket_id }}",
+            "event_id": "={{ $('Prepare Ticket Data').first().json.ticket_events.event_id }}",
+            "event_type": "={{ $('Prepare Ticket Data').first().json.ticket_events.event_type }}",
+            "actor_type": "={{ $('Prepare Ticket Data').first().json.ticket_events.actor_type }}",
+            "event_detail": "={{ $('Prepare Ticket Data').first().json.ticket_events.event_detail }}",
+            "duration_ms": "={{ $('Prepare Ticket Data').first().json.ticket_events.duration_ms }}",
+            "created_at": "={{ $('Prepare Ticket Data').first().json.ticket_events.created_at }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "event_id",
+              "displayName": "event_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "ticket_id",
+              "displayName": "ticket_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "event_type",
+              "displayName": "event_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "actor_type",
+              "displayName": "actor_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "event_detail",
+              "displayName": "event_detail",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "duration_ms",
+              "displayName": "duration_ms",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1424,
+        96
+      ],
+      "id": "9ca40b47-a2d6-4a43-8550-f80e474878a4",
+      "name": "Insert Ticket Event"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "cachedResultName": "freshcare-web_products"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "product_id",
+              "keyValue": "={{ $('Prepare Ticket Data').first().json.tickets.product_id }}"
+            }
+          ]
+        },
+        "limit": 1
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        880,
+        96
+      ],
+      "id": "8feddd75-047b-4052-adab-566b20929421",
+      "name": "Get Product",
+      "alwaysOutputData": false
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Prepare Ticket Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Ticket Data": {
+      "main": [
+        [
+          {
+            "node": "Check Duplicate Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Duplicate Request": {
+      "main": [
+        [
+          {
+            "node": "是否已存在相同 request_id？",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "是否已存在相同 request_id？": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Get Product",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert Ticket": {
+      "main": [
+        [
+          {
+            "node": "Insert Ticket Contact",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert Ticket Contact": {
+      "main": [
+        [
+          {
+            "node": "Insert Ticket Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert Ticket Event": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Product": {
+      "main": [
+        [
+          {
+            "node": "Insert Ticket",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "nodeGroups": [],
+  "tags": []
+}
