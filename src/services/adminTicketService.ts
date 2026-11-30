@@ -12,6 +12,7 @@ import {
   isKnownTicketStatus,
 } from '@/utils/ticketStatus'
 import { getIssueTypeLabel } from '@/utils/ticketIssueType'
+import githubPagesSnapshot from '@/data/FreshCare_GitHubPages_Mock_31tickets_with_events.json'
 
 export const adminTicketsMode: 'api' | 'mock' = import.meta.env.PROD
   ? 'mock'
@@ -57,7 +58,7 @@ function createTicket(input: Omit<AdminTicket, 'events' | 'updatedAt' | 'closedA
   }
 }
 
-export const mockAdminTickets: AdminTicket[] = [
+const localMockAdminTickets: AdminTicket[] = [
   createTicket({
     id: 'CS-2026-0518-042',
     customerName: '林書豪',
@@ -450,11 +451,38 @@ export class AdminTicketDetailNotFoundError extends Error {
   }
 }
 
+// GitHub Pages uses the supplied snapshot, including only its source events.
+// Keep the local development fixtures and API parsing behavior unchanged.
+export const mockAdminTickets: AdminTicket[] = import.meta.env.PROD
+  ? githubPagesSnapshot.tickets.map((record) => {
+    const product = githubPagesSnapshot.products.find((item) => item.product_id === record.product_id)
+    const fallback = parseAdminTicket({
+      ...record,
+      order_number: record.order_id,
+      origin: product?.origin,
+    })
+    return parseAdminTicketDetailResponse({
+      success: true,
+      ticket: {
+        ...record,
+        order_number: record.order_id,
+        origin: product?.origin,
+      },
+      events: githubPagesSnapshot.ticket_events.filter((event) => event.ticket_id === record.ticket_id),
+    }, fallback).ticket
+  })
+  : localMockAdminTickets
+
 export async function fetchAdminTicketDetail(
   ticketId: string,
   fallback: AdminTicket,
   signal?: AbortSignal,
 ): Promise<AdminTicketDetail> {
+  if (import.meta.env.PROD && adminTicketsMode === 'mock') {
+    const ticket = mockAdminTickets.find((item) => item.id === ticketId)
+    if (!ticket) throw new AdminTicketDetailNotFoundError(ticketId)
+    return { ticket: structuredClone(ticket), warnings: [] }
+  }
   let response: Response
   try {
     const query = new URLSearchParams({ ticket_id: ticketId })
@@ -477,6 +505,7 @@ export async function fetchAdminTicketDetail(
 }
 
 export async function fetchAdminTickets(): Promise<AdminTicket[]> {
+  if (import.meta.env.PROD && adminTicketsMode === 'mock') return structuredClone(mockAdminTickets)
   let response: Response
   try {
     response = await adminApiFetch('/api/admin/tickets')
@@ -498,6 +527,7 @@ export async function fetchAdminTickets(): Promise<AdminTicket[]> {
 
 export async function fetchAdminTicketsForReport(): Promise<AdminTicket[]> {
   const tickets = await fetchAdminTickets()
+  if (import.meta.env.PROD && adminTicketsMode === 'mock') return tickets
   const detailedTickets: AdminTicket[] = []
   const batchSize = 5
 
