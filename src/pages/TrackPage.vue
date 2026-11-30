@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import snapshot from '@/data/FreshCare_GitHubPages_Mock_31tickets_with_events.json'
 import { useRoute } from 'vue-router'
 import FormInput from '@/components/FormInput.vue'
 import { getTicketStatus, ticketSubmissionMode } from '@/services/ticketService'
@@ -15,6 +16,9 @@ const notice = ref('')
 const isLoading = ref(false)
 const result = ref<TicketStatus | null>(null)
 const searched = ref(false)
+const lookupExamples = import.meta.env.PROD
+  ? snapshot.tickets.slice(0, 3).map(ticket => `${ticket.ticket_id} / ${ticket.customer_email}`)
+  : ['CS-2026-59928BABC147 / freshcare.demo20@example.com', 'CS-2026-29A88A6E2E3F / freshcare.demo16@example.com', 'CS-2026-CD497AA9E979 / freshcare.test27@example.com']
 
 async function searchTicket() {
   error.value = ''
@@ -83,7 +87,7 @@ async function searchTicket() {
           <div v-if="result.customerDescription" class="detail-wide"><dt>顧客描述</dt><dd class="customer-description">{{ result.customerDescription }}</dd></div>
         </dl>
       </section>
-      <aside v-else class="side-card track-help"><h2>找不到工單編號？</h2><p>以下提供幾組已建立好的工單編號 / Email：<br/>CS-2026-59928BABC147 / freshcare.demo20@example.com<br/>CS-2026-29A88A6E2E3F / freshcare.demo16@example.com<br/>CS-2026-CD497AA9E979 / freshcare.test27@example.com</p></aside>
+      <aside v-else class="side-card track-help"><h2>找不到工單編號？</h2><p>以下提供幾組已建立好的工單編號 / Email：<template v-for="example in lookupExamples" :key="example"><br/>{{ example }}</template></p></aside>
     </div>
   </div>
 </template>

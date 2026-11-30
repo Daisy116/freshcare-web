@@ -1,3 +1,5 @@
+import snapshot from '@/data/FreshCare_GitHubPages_Mock_31tickets_with_events.json'
+
 export interface DemoOrder {
   order_id: string
   product_id: string
@@ -30,6 +32,13 @@ export function parseDemoOrders(payload: unknown): DemoOrder[] {
 }
 
 export async function fetchDemoOrders(): Promise<DemoOrder[]> {
+  if (import.meta.env.PROD) {
+    const orders = snapshot.orders.map(order => ({
+      ...order,
+      product_name: snapshot.products.find(product => product.product_id === order.product_id)?.product_name,
+    }))
+    return parseDemoOrders({ success: true, count: orders.length, orders })
+  }
   const response = await fetch('/api/demo-orders')
   if (!response.ok) throw new Error(`Demo 訂單載入失敗（HTTP ${response.status}）。`)
   return parseDemoOrders(await response.json())

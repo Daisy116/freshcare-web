@@ -1,4 +1,5 @@
 import { normalizePhoneNumber } from '@/utils/ticketValidation'
+import snapshot from '@/data/FreshCare_GitHubPages_Mock_31tickets_with_events.json'
 import { customerTicketTimeline } from '@/utils/customerTicketTimeline'
 import type { SubmittedTicket, TicketForm, TicketLookupApiEvent, TicketLookupApiTicket, TicketLookupResult, TicketStatus, TicketSubmissionResponse } from '@/types/ticket'
 import {
@@ -227,6 +228,21 @@ export async function getTicketStatus(ticketNumber: string, verificationEmail: s
   }
 
   const ticket = mockTickets.get(ticketNumber.trim().toUpperCase())
+  if (!ticket && import.meta.env.PROD) {
+    const historical = snapshot.tickets.find(record => record.ticket_id === ticketNumber.trim().toUpperCase())
+    if (!historical) return { kind: 'not-found' }
+    if (historical.customer_email.trim().toLowerCase() !== verificationEmail.trim().toLowerCase()) {
+      return { kind: 'verification-failed' }
+    }
+    // Public lookup exposes customer details only, never snapshot event history.
+    const status = parseTicketStatus({
+      ...historical,
+      customer_description: historical.original_message,
+      events: [],
+    })
+    status.timeline = []
+    return { kind: 'found', ticket: status }
+  }
   if (!ticket) return { kind: 'not-found' }
   if (ticket.email !== verificationEmail.trim().toLowerCase()) return { kind: 'verification-failed' }
   return { kind: 'found', ticket: ticket.status }
