@@ -195,7 +195,7 @@ describe('admin mock ticket data', () => {
       expect(fetchMock.mock.calls.some(([url]) => /page=|limit=|export-tickets/.test(String(url)))).toBe(false)
     })
 
-    it('posts the selected ticket to start review and reports workflow HTTP errors', async () => {
+    it('posts the selected ticket to start analysis and reports workflow HTTP errors', async () => {
       vi.stubEnv('PROD', false)
       vi.stubEnv('VITE_ADMIN_AUTH_MODE', 'api')
       vi.stubEnv('VITE_ADMIN_TICKETS_MODE', 'api')
@@ -222,7 +222,7 @@ describe('admin mock ticket data', () => {
         [400, '工單資料不完整或目前無法開始分析，請確認工單狀態後重試。'],
         [404, '找不到此工單'],
         [409, '此工單狀態已變更'],
-        [500, '工單審核服務發生錯誤'],
+        [500, '工單分析服務發生錯誤'],
       ])
       for (const [status, message] of errors) {
         fetchMock.mockResolvedValueOnce(new Response(null, { status }))

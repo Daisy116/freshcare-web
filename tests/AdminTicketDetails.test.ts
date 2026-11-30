@@ -263,7 +263,7 @@ describe('admin ticket details', () => {
 
     await wrapper.setProps({ ticket: { ...mockAdminTickets[0]!, status: 'waiting_customer' as const } })
     expect(wrapper.find('.admin-review-actions').exists()).toBe(false)
-    expect(wrapper.find('.admin-review-unavailable').text()).toContain('暫不開放人工審核操作')
+    expect(wrapper.get('.admin-review-unavailable').text()).toBe('此工單為待補充資料，等補單完成後再開放人工審核操作。')
   })
 
   it('shows an AI-versus-human decision summary for assigned tickets', () => {

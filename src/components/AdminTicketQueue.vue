@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { AdminTicket } from '@/types/adminTicket'
-import { getReviewStatusLabel, getTicketStatusLabel } from '@/utils/ticketStatus'
+import { getTicketStatusLabel } from '@/utils/ticketStatus'
 import { getIssueTypeLabel } from '@/utils/ticketIssueType'
 
 defineProps<{

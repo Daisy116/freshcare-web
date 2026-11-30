@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { RouterLink, useRoute } from 'vue-router'
+import { useRoute } from 'vue-router'
 import FormInput from '@/components/FormInput.vue'
 import { getTicketStatus, ticketSubmissionMode } from '@/services/ticketService'
 import { fetchApiProducts } from '@/services/productService'

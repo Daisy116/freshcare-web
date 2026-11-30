@@ -27,11 +27,12 @@ describe('customer ticket result', () => {
     expect(getTicketStatus).toHaveBeenCalledWith('CS-TEST', 'test@example.com')
     expect(wrapper.text()).toContain('CaDiMe 藍莓')
     expect(wrapper.text()).toContain('待補充資料')
-    expect(wrapper.text()).toContain('目前尚無可顯示的公開處理歷程')
+    expect(wrapper.find('.customer-history').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('目前尚無可顯示的公開處理歷程')
     expect(wrapper.text()).not.toMatch(/尚未處理|商品編號|P002/)
     wrapper.unmount()
   })
-  it('shows customer details and a vertical event history once without a status mini-block', async () => {
+  it('shows customer details once without public event history or a status mini-block even when timeline data is returned', async () => {
     vi.mocked(getTicketStatus).mockResolvedValue({ kind: 'found', ticket: {
       ticketNumber: 'CS-TEST', status: '待補充資料', submittedAt: '2026-11-26T12:00:00Z', productName: '藍莓',
       orderNumber: 'ORDER-1', purchaseQuantity: 12, purchaseChannel: '官網線上購買', customerDescription: '顧客描述內容',
@@ -42,7 +43,9 @@ describe('customer ticket result', () => {
     expect(wrapper.text()).toContain('購買數量12')
     expect(wrapper.text()).toContain('官網線上購買')
     expect(wrapper.text().split('顧客描述內容')).toHaveLength(2)
-    expect(wrapper.get('.customer-history li').text()).toContain('請提供簽收時間')
+    expect(wrapper.find('.customer-history').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('要求補充資料')
+    expect(wrapper.text()).not.toContain('請提供簽收時間')
     expect(wrapper.find('.status-timeline').exists()).toBe(false)
     wrapper.unmount()
   })
