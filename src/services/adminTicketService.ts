@@ -13,6 +13,7 @@ import {
 } from '@/utils/ticketStatus'
 import { getIssueTypeLabel } from '@/utils/ticketIssueType'
 import githubPagesSnapshot from '@/data/FreshCare_GitHubPages_Mock_31tickets_with_events.json'
+import { createMockAdminTicketsCsv } from '@/utils/mockAdminTicketCsv'
 
 export const adminTicketsMode: 'api' | 'mock' = import.meta.env.PROD
   ? 'mock'
@@ -543,6 +544,8 @@ export async function fetchAdminTicketsForReport(): Promise<AdminTicket[]> {
 export async function exportAdminTicketsCsv(ticketIds: string[]): Promise<Blob> {
   if (ticketIds.length === 0) throw new Error('沒有符合篩選條件的工單可匯出。')
   if (ticketIds.length > 100) throw new Error('n8n 每次最多匯出 100 筆工單，請縮小篩選範圍後再試。')
+
+  if (import.meta.env.PROD && adminTicketsMode === 'mock') return createMockAdminTicketsCsv(ticketIds)
 
   let response: Response
   try {
